@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cinny</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100dvh;display:grid;place-items:center;padding:24px;background:#27272a;color:#fafafa;font:14px/1.4 Inter,ui-sans-serif,system-ui,sans-serif}
+form{width:100%;max-width:320px;display:grid;gap:12px}
+input,button{width:100%;height:40px;border-radius:6px;font:inherit}
+input{padding:0 12px;background:transparent;border:1px solid #52525b;color:#fafafa;box-shadow:0 1px 2px #0003}
+input::placeholder{color:#a1a1aa}
+input:focus-visible{outline:none;border-color:#a1a1aa;box-shadow:0 0 0 3px #a1a1aa55}
+button{border:0;background:#fafafa;color:#18181b;font-weight:500;cursor:pointer}
+button:hover{background:#e4e4e7}
+button:focus-visible{outline:none;box-shadow:0 0 0 3px #a1a1aa}
+button:disabled,input:disabled{opacity:.65;cursor:default}
+</style>
+</head>
+<body>
+<form id="setForm" style="display:none">
+<input id="setEnter" type="password" placeholder="Enter" aria-label="Enter" autocomplete="new-password" required>
+<input id="setConfirm" type="password" placeholder="Confirm" aria-label="Confirm" autocomplete="new-password" required>
+<button>Confirm</button>
+</form>
+<form id="enterForm" style="display:none">
+<input id="enterPassword" type="password" placeholder="Enter" aria-label="Enter" autocomplete="current-password" required>
+<button>Continue</button>
+</form>
+<script>
+(function () {
+  var setForm = document.getElementById('setForm');
+  var setEnter = document.getElementById('setEnter');
+  var setConfirm = document.getElementById('setConfirm');
+  var enterForm = document.getElementById('enterForm');
+  var enterPassword = document.getElementById('enterPassword');
+
+  function invoke(cmd, args) {
+    return new Promise(function (resolve, reject) {
+      var attempt = function () {
+        if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+          try {
+            Promise.resolve(window.__TAURI__.core.invoke(cmd, args)).then(resolve, reject);
+          } catch (err) {
+            reject(err);
+          }
+        } else {
+          setTimeout(attempt, 25);
+        }
+      };
+      attempt();
+    });
+  }
+
+  function show(form) {
+    setForm.style.display = form === 'set' ? '' : 'none';
+    enterForm.style.display = form === 'enter' ? '' : 'none';
+    if (form === 'set') setEnter.focus();
+    else if (form === 'enter') enterPassword.focus();
+    else {
+      setForm.style.display = 'none';
+      enterForm.style.display = 'none';
+    }
+  }
+
+  function clearValidity(input) {
+    input.setCustomValidity('');
+  }
+  setEnter.addEventListener('input', function () { clearValidity(setEnter); clearValidity(setConfirm); });
+  setConfirm.addEventListener('input', function () { clearValidity(setConfirm); });
+  enterPassword.addEventListener('input', function () { clearValidity(enterPassword); });
+
+  function applyStatus(status) {
+    if (!status) return;
+    if (status.state === 'locking') {
+      show('none');
+      setTimeout(refresh, 200);
+      return;
+    }
+    if (!status.initialized || status.state === 'uninitialized') {
+      show('set');
+    } else if (status.state === 'locked') {
+      show('enter');
+    } else if (status.state === 'unlocked') {
+      show('none');
+      setTimeout(refresh, 300);
+    } else {
+      show('none');
+      setTimeout(refresh, 250);
+    }
+  }
+
+  function refresh() {
+    invoke('vault_status').then(applyStatus).catch(function () {
+      setTimeout(refresh, 300);
+    });
+  }
+
+  setForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (setEnter.value !== setConfirm.value) {
+      setConfirm.setCustomValidity('Passwords do not match');
+      setConfirm.reportValidity();
+      return;
+    }
+    var button = setForm.querySelector('button');
+    button.disabled = true;
+    setEnter.disabled = true;
+    setConfirm.disabled = true;
+    invoke('setup_vault', { passphrase: setEnter.value })
+      .then(function () {})
+      .catch(function (err) {
+        var message = typeof err === 'string' ? err : (err && err.message ? String(err.message) : 'Unable to set passphrase');
+        button.disabled = false;
+        setEnter.disabled = false;
+        setConfirm.disabled = false;
+        setConfirm.value = '';
+        setConfirm.setCustomValidity(message);
+        setConfirm.reportValidity();
+        refresh();
+      });
+  });
+
+  enterForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var button = enterForm.querySelector('button');
+    button.disabled = true;
+    enterPassword.disabled = true;
+    invoke('unlock_vault', { passphrase: enterPassword.value })
+      .then(function () {})
+      .catch(function (err) {
+        var message = typeof err === 'string' ? err : (err && err.message ? String(err.message) : 'Unable to unlock');
+        button.disabled = false;
+        enterPassword.disabled = false;
+        enterPassword.value = '';
+        enterPassword.setCustomValidity(message);
+        enterPassword.reportValidity();
+      });
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

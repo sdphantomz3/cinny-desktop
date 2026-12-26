@@ -8,6 +8,8 @@
   },
   "scripts": {
     "tauri": "shx cp config.json cinny/ && tauri",
+    "dev": "shx cp config.json cinny/ && tauri dev",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1",
     "release": "node scripts/release.mjs",
     "bump": "node scripts/update-version.mjs"
   },

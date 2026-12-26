@@ -1,0 +1,7 @@
+{
+  "identifier": "lock-screen",
+  "description": "Isolated lock screen window that runs before Cinny or any Matrix data is loaded",
+  "windows": ["lock"],
+  "local": true,
+  "permissions": ["core:default", "allow-vault-lock-screen"]
+}

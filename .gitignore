@@ -2,5 +2,6 @@ experiment
 dist
 node_modules
 devAssets
+dist-bin
 
 .DS_Store

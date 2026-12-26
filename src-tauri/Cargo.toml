@@ -17,9 +17,12 @@ tauri-build = { version = "2.6.2", features = [] }
 [dependencies]
 serde_json = "1.0.109"
 serde = { version = "1.0.193", features = ["derive"] }
-tauri = { version = "2.11.2", features = [ "devtools"] }
+argon2 = "0.5"
+aes-gcm = "0.10"
+rand = "0.8"
+zeroize = "1"
+tauri = { version = "2.11.2", features = [ "devtools", "tray-icon", "image-png" ] }
 tauri-plugin-localhost = "2.3.2"
-tauri-plugin-window-state = "2.4.1"
 tauri-plugin-clipboard-manager = "2.3.2"
 tauri-plugin-notification = "2.3.3"
 tauri-plugin-fs = "2.5.1"
@@ -43,6 +46,30 @@ updater = [ "tauri-plugin-updater" ]
 tauri-plugin-global-shortcut = "2.3.2"
 tauri-plugin-updater = { version = "2.10.1", features = ["rustls-tls"], optional = true }
 
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.ghash]
+opt-level = 3
+
+[profile.dev.package.polyval]
+opt-level = 3
+
+[profile.dev.package.ctr]
+opt-level = 3
+
+[profile.dev.package.cipher]
+opt-level = 3
+
 [lib]
 name = "app_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]

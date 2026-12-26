@@ -1,0 +1,19 @@
+[[permission]]
+identifier = "allow-vault-lock-screen"
+description = "Allows the lock screen window to query, create and unlock the encrypted vault."
+commands.allow = ["vault_status", "setup_vault", "unlock_vault"]
+
+[[permission]]
+identifier = "allow-vault-main-app"
+description = "Allows the main Cinny window to lock the vault, report sync state and manage vault accounts for admins."
+commands.allow = [
+  "lock_app",
+  "sync_complete",
+  "session_info",
+  "admin_list_slots",
+  "admin_create_slot",
+  "admin_delete_slot",
+  "admin_rename_slot",
+  "admin_change_own_passphrase",
+  "admin_rekey_slot"
+]

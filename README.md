@@ -39,6 +39,82 @@ To build the app locally, run:
 To start local dev server, run:
 * `npm run tauri dev`
 
+## Encrypted vault lock
+
+Cinny desktop is gated by a passphrase lock screen that is completely independent of Matrix.
+The lock screen is a standalone page rendered before the Cinny bundle or WebView profile is
+loaded.
+
+* **At rest:** each account slot's entire WebView profile (localStorage, IndexedDB, Matrix
+  sessions, tokens, crypto stores and cookies) is stored inside its own encrypted vault in
+  `vaults/<id>.cinnyvault` in the app data directory. It is encrypted with AES-256-GCM using
+  a key derived from its passphrase with Argon2id (64 MiB, t=3, p=2). File names inside the
+  profile are encrypted too.
+* **Multiple independent Matrix accounts:** every vault slot has its own passphrase and its
+  own WebView profile. Entering a passphrase unlocks only that slot's Matrix account and
+  decrypts its profile into the runtime directory. Other slots stay encrypted and their
+  Matrix sessions are never loaded, so a normal account cannot see that other accounts exist.
+* **Admin account:** the first account slot created is the admin slot. When unlocked as the
+  admin, a full-page **Vault accounts** management page is available inside Cinny (the
+  floating `Vault` button) for adding slots, renaming/removing slots, changing the admin
+  passphrase, and changing another slot's passphrase. Normal slots never show this button
+  and all management commands are rejected unless the active slot is admin.
+* **Locked state:** no Cinny window exists and the plaintext profile directory is securely
+  removed. Another Windows account or an offline disk reader only sees encrypted vaults.
+* **Tray + sync on close:** closing the Cinny window hides it to the system tray and shows an
+  orange/yellow dot on the tray icon while local/Matrix sync activity settles. Once quiet,
+  the vault is encrypted, the plaintext profile is wiped, and the app stays locked in the
+  tray. Clicking the tray icon opens the minimal passphrase prompt.
+* **Global shortcuts (work anywhere in Windows):**
+  - `Shift+Alt+L` — lock silently to the tray (or open the passphrase prompt if already locked)
+  - `Shift+Alt+C` — lock silently and close/hide the app to the tray in the background
+  - `Shift+Ctrl+Q` — hide everything, remove the tray icon immediately, lock silently and quit
+* **Auto-lock:** still locks after 5 minutes of system inactivity (`CINNY_AUTO_LOCK_SECONDS`, `0` disables).
+* **Portable data location:** set `CINNY_DATA_DIR` to keep the entire vault/profile directory somewhere else
+  (for example an encrypted USB drive or RAM disk) instead of `%LOCALAPPDATA%\in.cinny.app`.
+
+### Building a portable binary
+
+```powershell
+npm run build
+# or directly:
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1
+```
+
+This initializes the `cinny` submodule if needed, installs npm dependencies if missing, builds the
+frontend and lock page, compiles the Rust/Tauri executable with `custom-protocol` (updater disabled),
+and copies the portable output to `dist-bin\Cinny.exe` (with `WebView2Loader.dll`). Use
+`-DebugBuild` for a debug build.
+* **Passphrase:** any non-empty passphrase can be used; each slot's passphrase must be unique.
+  There is no recovery if it is forgotten. Losing the admin passphrase means the admin vault
+  cannot be decrypted.
+
+### Minimizing local traces
+
+A native Windows executable inevitably leaves execution metadata on the host (Prefetch/Amcache,
+UserAssist/MUICache, event logs, Defender history, pagefile/crash traces). To minimize or avoid
+traces:
+
+* Keep `Cinny.exe` (and `WebView2Loader.dll`) only on an encrypted removable drive or VeraCrypt file
+  container, never on the internal disk, and point `CINNY_DATA_DIR` there too.
+* Better: run it inside Windows Sandbox or a disposable VM snapshot and discard/revert the sandbox or
+  VM after use. You can also run from a RAM disk and discard it on shutdown.
+* App self-trace is limited to the data directory (`CINNY_DATA_DIR` or `%LOCALAPPDATA%\in.cinny.app`);
+  the window-state plugin was removed so no extra app config file is written. The active profile is
+  wiped on lock/quit, but WebView2/Windows OS-level artifacts and storage wear-leveling still apply.
+
+### Threat model / limits
+
+The vault protects data at rest when Cinny is locked (and the main window does not exist
+while locked). It cannot protect against a machine administrator who has live control of
+the system while Cinny is unlocked: such a user can keylog the passphrase, dump process
+memory, modify the executable to bypass the lock, or read the temporary profile directory
+during an unlocked session. It also does not erase data copied elsewhere by Windows such
+as notification history, crash dumps, the pagefile, hibernation files or backups, and
+secure overwrite does not guarantee physical erasure on SSDs. For protection against an
+administrator with physical access, combine this with full-disk encryption and lock the
+OS session when you step away.
+
 ## License
 Cinny Project  
 Copyright © 2024–present Ajay Bura  
