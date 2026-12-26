@@ -1142,10 +1142,20 @@ pub fn run() {
 
             let root = match std::env::var_os("CINNY_DATA_DIR") {
                 Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-                _ => app
-                    .path()
-                    .app_local_data_dir()
-                    .map_err(|e| format!("Failed to resolve app data directory: {e}"))?,
+                _ => {
+                    let portable_root = std::env::current_exe()
+                        .ok()
+                        .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
+                        .filter(|dir| dir.join("cinny.portable").exists())
+                        .map(|dir| dir.join("data"));
+                    match portable_root {
+                        Some(dir) => dir,
+                        None => app
+                            .path()
+                            .app_local_data_dir()
+                            .map_err(|e| format!("Failed to resolve app data directory: {e}"))?,
+                    }
+                }
             };
             std::fs::create_dir_all(&root)
                 .map_err(|e| format!("Failed to create app data directory: {e}"))?;

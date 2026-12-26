@@ -70,8 +70,9 @@ loaded.
   - `Shift+Alt+C` — lock silently and close/hide the app to the tray in the background
   - `Shift+Ctrl+Q` — hide everything, remove the tray icon immediately, lock silently and quit
 * **Auto-lock:** still locks after 5 minutes of system inactivity (`CINNY_AUTO_LOCK_SECONDS`, `0` disables).
-* **Portable data location:** set `CINNY_DATA_DIR` to keep the entire vault/profile directory somewhere else
-  (for example an encrypted USB drive or RAM disk) instead of `%LOCALAPPDATA%\in.cinny.app`.
+* **Portable mode:** if a file named `cinny.portable` sits next to `Cinny.exe`, all vault/profile data
+  stays in a `data` folder next to the executable (no `%LOCALAPPDATA%` writes). You can also set
+  `CINNY_DATA_DIR` to point elsewhere (for example an encrypted USB drive or RAM disk).
 
 ### Building a portable binary
 
