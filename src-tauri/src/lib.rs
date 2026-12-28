@@ -292,16 +292,6 @@ fn tray_open(app: &AppHandle) {
                 let _ = window.set_focus();
             }
         }
-        PHASE_SYNCING => {
-            vault.sync_generation.fetch_add(1, Ordering::SeqCst);
-            vault.set_phase(PHASE_UNLOCKED);
-            set_tray_syncing(app, false);
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }
         PHASE_LOCKED | PHASE_UNINITIALIZED => {
             if let Err(err) = show_lock_window(app, &vault) {
                 eprintln!("{err}");

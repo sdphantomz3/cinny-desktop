@@ -21,7 +21,7 @@ argon2 = "0.5"
 aes-gcm = "0.10"
 rand = "0.8"
 zeroize = "1"
-tauri = { version = "2.11.2", features = [ "devtools", "tray-icon", "image-png" ] }
+tauri = { version = "2.11.2", features = [ "tray-icon", "image-png" ] }
 tauri-plugin-localhost = "2.3.2"
 tauri-plugin-clipboard-manager = "2.3.2"
 tauri-plugin-notification = "2.3.3"
