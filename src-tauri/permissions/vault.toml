@@ -9,6 +9,7 @@ description = "Allows the main Cinny window to lock the vault, report sync state
 commands.allow = [
   "lock_app",
   "sync_complete",
+  "set_unread",
   "session_info",
   "admin_list_slots",
   "admin_create_slot",

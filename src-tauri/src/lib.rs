@@ -43,6 +43,7 @@ const PHASE_SYNCING: u8 = 4;
 
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray.png");
 const TRAY_ICON_SYNCING: &[u8] = include_bytes!("../icons/tray-syncing.png");
+const TRAY_ICON_UNREAD: &[u8] = include_bytes!("../icons/tray-unread.png");
 
 #[derive(Clone)]
 struct VaultPaths {
@@ -78,6 +79,7 @@ struct VaultState {
     phase: AtomicU8,
     active: Mutex<Option<ActiveSlot>>,
     lock_profile: Mutex<Option<PathBuf>>,
+    has_unread: AtomicBool,
     quitting: AtomicBool,
     exit_after_lock: AtomicBool,
     sync_generation: AtomicU64,
@@ -92,6 +94,7 @@ impl VaultState {
             phase: AtomicU8::new(phase),
             active: Mutex::new(None),
             lock_profile: Mutex::new(None),
+            has_unread: AtomicBool::new(false),
             quitting: AtomicBool::new(false),
             exit_after_lock: AtomicBool::new(false),
             sync_generation: AtomicU64::new(0),
@@ -151,14 +154,24 @@ fn phase_name(phase: u8) -> &'static str {
     }
 }
 
-fn tray_icon_image(syncing: bool) -> Image<'static> {
-    let bytes = if syncing { TRAY_ICON_SYNCING } else { TRAY_ICON };
+fn tray_icon_image(syncing: bool, unread: bool) -> Image<'static> {
+    let bytes = if syncing {
+        TRAY_ICON_SYNCING
+    } else if unread {
+        TRAY_ICON_UNREAD
+    } else {
+        TRAY_ICON
+    };
     Image::from_bytes(bytes).expect("invalid embedded tray icon")
 }
 
-fn set_tray_syncing(app: &AppHandle, syncing: bool) {
+fn update_tray_icon(app: &AppHandle) {
+    let vault = app.state::<Arc<VaultState>>().inner().clone();
+    let phase = vault.phase();
+    let syncing = phase == PHASE_SYNCING;
+    let unread = phase == PHASE_UNLOCKED && vault.has_unread.load(Ordering::SeqCst);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_icon(Some(tray_icon_image(syncing)));
+        let _ = tray.set_icon(Some(tray_icon_image(syncing, unread)));
     }
 }
 
@@ -171,7 +184,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Failed to create tray menu: {e}"))?;
 
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(tray_icon_image(false))
+        .icon(tray_icon_image(false, false))
         .tooltip("Cinny")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -332,7 +345,7 @@ fn close_main_to_tray(app: AppHandle) {
         let _ = window.hide();
         let _ = window.eval("window.dispatchEvent(new Event('cinny-vault-sync-start'))");
     }
-    set_tray_syncing(&app, true);
+    update_tray_icon(&app);
 
     let app_fallback = app.clone();
     std::thread::spawn(move || {
@@ -438,6 +451,7 @@ fn request_lock(app: AppHandle, exit_after: bool) {
     }
 
     let exit_after = exit_after || vault.exit_after_lock.load(Ordering::SeqCst);
+    update_tray_icon(&app);
     tauri::async_runtime::spawn(async move {
         perform_lock(app, vault, exit_after).await;
     });
@@ -453,8 +467,9 @@ async fn perform_lock(app: AppHandle, vault: Arc<VaultState>, exit_after: bool) 
     std::thread::sleep(Duration::from_millis(150));
 
     let Some(snapshot) = snapshot else {
+        vault.has_unread.store(false, Ordering::SeqCst);
         vault.set_phase(PHASE_LOCKED);
-        set_tray_syncing(&app, false);
+        update_tray_icon(&app);
         if exit_after || vault.exit_after_lock.load(Ordering::SeqCst) {
             vault.quitting.store(true, Ordering::SeqCst);
             app.exit(0);
@@ -479,8 +494,9 @@ async fn perform_lock(app: AppHandle, vault: Arc<VaultState>, exit_after: bool) 
     match lock_result {
         Ok(()) => {
             vault.clear_active();
+            vault.has_unread.store(false, Ordering::SeqCst);
             vault.set_phase(PHASE_LOCKED);
-            set_tray_syncing(&app, false);
+            update_tray_icon(&app);
             if let Some(lock_window) = app.get_webview_window(LOCK_WINDOW_LABEL) {
                 let _ = lock_window.hide();
             }
@@ -491,8 +507,9 @@ async fn perform_lock(app: AppHandle, vault: Arc<VaultState>, exit_after: bool) 
         }
         Err(err) => {
             eprintln!("Failed to lock vault: {err}");
+            vault.has_unread.store(false, Ordering::SeqCst);
             vault.set_phase(PHASE_UNLOCKED);
-            set_tray_syncing(&app, false);
+            update_tray_icon(&app);
             if exit_after || vault.exit_after_lock.load(Ordering::SeqCst) {
                 vault.quitting.store(true, Ordering::SeqCst);
                 app.exit(1);
@@ -595,7 +612,9 @@ async fn setup_vault(
                 let _ = show_lock_window(&app, &vault);
                 return Err(err);
             }
+            vault.has_unread.store(false, Ordering::SeqCst);
             vault.set_phase(PHASE_UNLOCKED);
+            update_tray_icon(&app);
             Ok(())
         }
         Err(err) => {
@@ -688,12 +707,15 @@ async fn unlock_vault(
                 let _ = show_lock_window(&app, &vault);
                 return Err(err);
             }
+            vault.has_unread.store(false, Ordering::SeqCst);
             vault.set_phase(PHASE_UNLOCKED);
+            update_tray_icon(&app);
             Ok(())
         }
         Err(err) => {
             let _ = vault::wipe_dir_with_retry(&vault.paths.profile, 5);
             vault.set_phase(PHASE_LOCKED);
+            update_tray_icon(&app);
             let message = if err.contains("Incorrect passphrase") {
                 "Incorrect passphrase.".to_string()
             } else {
@@ -717,6 +739,22 @@ async fn sync_complete(app: AppHandle, state: State<'_, Arc<VaultState>>) -> Res
     if vault.phase() == PHASE_SYNCING {
         vault.sync_generation.fetch_add(1, Ordering::SeqCst);
         request_lock(app, false);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_unread(
+    app: AppHandle,
+    state: State<'_, Arc<VaultState>>,
+    unread: bool,
+) -> Result<(), String> {
+    let vault = state.inner().clone();
+    if vault.phase() != PHASE_UNLOCKED {
+        return Ok(());
+    }
+    if vault.has_unread.swap(unread, Ordering::SeqCst) != unread {
+        update_tray_icon(&app);
     }
     Ok(())
 }
@@ -1071,6 +1109,7 @@ pub fn run() {
             unlock_vault,
             lock_app,
             sync_complete,
+            set_unread,
             session_info,
             admin_list_slots,
             admin_create_slot,

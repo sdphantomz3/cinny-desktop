@@ -65,6 +65,9 @@ loaded.
   orange/yellow dot on the tray icon while local/Matrix sync activity settles. Once quiet,
   the vault is encrypted, the plaintext profile is wiped, and the app stays locked in the
   tray. Clicking the tray icon opens the minimal passphrase prompt.
+* **Unread tray dot:** while unlocked, if the latest Matrix `/sync` reports unread
+  notifications, the tray icon shows a green dot. The dot is cleared when you unlock again
+  or lock; while locked in the tray no live notifications are fetched so no green dot appears.
 * **Global shortcuts (work anywhere in Windows):**
   - `Shift+Alt+L` — lock silently to the tray (or open the passphrase prompt if already locked)
   - `Shift+Alt+C` — lock silently and close/hide the app to the tray in the background
@@ -73,6 +76,9 @@ loaded.
 * **Portable mode:** if a file named `cinny.portable` sits next to `Cinny.exe`, all vault/profile data
   stays in a `data` folder next to the executable (no `%LOCALAPPDATA%` writes). You can also set
   `CINNY_DATA_DIR` to point elsewhere (for example an encrypted USB drive or RAM disk).
+  To move to another computer, copy the portable folder (or zip/unzip it) with `Cinny.exe`,
+  `WebView2Loader.dll` and `cinny.portable`; enter your passphrase there and log back into Matrix
+  if needed. To reset everything, exit Cinny and delete its `data` folder.
 
 ### Building a portable binary
 

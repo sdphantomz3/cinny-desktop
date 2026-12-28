@@ -26,7 +26,39 @@
         net.fetches = Math.max(0, net.fetches - 1);
         throw err;
       }
-      return Promise.resolve(result).finally(function () {
+      var url = '';
+      try {
+        var input = args[0];
+        url = typeof input === 'string' ? input : input && input.url ? input.url : '';
+      } catch (_) {}
+      var promise = Promise.resolve(result);
+      if (url.indexOf('/sync') !== -1) {
+        promise = promise.then(function (response) {
+          try {
+            if (response && response.ok && typeof response.clone === 'function') {
+              response
+                .clone()
+                .json()
+                .then(function (data) {
+                  try {
+                    var unread = 0;
+                    var rooms = data && data.rooms && data.rooms.join ? data.rooms.join : {};
+                    Object.keys(rooms).forEach(function (roomId) {
+                      var counts = rooms[roomId] && rooms[roomId].unread_notifications;
+                      if (counts) {
+                        unread += (counts.notification_count || 0) + (counts.highlight_count || 0);
+                      }
+                    });
+                    invoke('set_unread', { unread: unread > 0 }).catch(function () {});
+                  } catch (_) {}
+                })
+                .catch(function () {});
+            }
+          } catch (_) {}
+          return response;
+        });
+      }
+      return promise.finally(function () {
         net.fetches = Math.max(0, net.fetches - 1);
         net.last = Date.now();
       });
